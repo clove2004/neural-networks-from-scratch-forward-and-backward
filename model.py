@@ -25,8 +25,14 @@ def numerical_gradient(f, x, eps=1e-5):
         grad[idx] = (f_add - f_minus)/(eps*2)
     return grad
 
-# Step 2 - gradient_check (not yet solved)
-# TODO: implement
+# Step 2 - gradient_check
+def gradient_check(analytic_grad, numeric_grad, tol=1e-5):
+    # TODO: Return max relative error between analytic and numeric gradients.
+    ans = -np.inf
+    for idx in np.ndindex(analytic_grad.shape):
+        Re = np.abs(analytic_grad[idx] - numeric_grad[idx])/max(np.abs(analytic_grad[idx]), np.abs(numeric_grad[idx]), tol)
+        ans = max(ans, Re)
+    return ans
 
 # Step 3 - make_dense (not yet solved)
 # TODO: implement
