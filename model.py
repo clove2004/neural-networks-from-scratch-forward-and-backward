@@ -145,8 +145,37 @@ def initialize_weights(in_dim, out_dim, scheme='he'):
     b = np.zeros(out_dim, dtype=float)
     return W, b
 
-# Step 6 - make_loss (not yet solved)
-# TODO: implement
+# Step 6 - make_loss
+def make_loss(kind='cross_entropy'):
+    """Return a classification loss_fn(logits, labels) -> (loss, d_logits).
+
+    Inputs to loss_fn:
+      logits: (batch, C) float array of raw class scores
+      labels: (batch,) int array of class indices in [0, C)
+    Outputs:
+      loss: Python float, mean scalar loss over the batch (finite)
+      d_logits: (batch, C) gradient of loss w.r.t. logits (finite)
+    Must pass gradient_check, be minimized by confident correct predictions,
+    and stay finite under saturated logits.
+    """
+    # TODO: your approach here
+    def lost_fn(logits, labels):
+      z = np.asarray(logits, dtype=float)
+      batch, C = z.shape
+      y_true = np.asarray(labels, dtype=int)
+      z = z - np.max(z, axis=1, keepdims=True)
+      e = np.exp(z)
+      p = e/np.sum(e, axis=1, keepdims=True)
+      L = np.zeros(batch, dtype=float)
+      for i in range (batch):
+        L[i] = np.log(np.sum(e[i])) - z[i][y_true[i]]
+      loss = np.mean(L)
+      y_onehot = np.zeros((batch, C), dtype=float)
+      for i in range (batch):
+        y_onehot[i][y_true[i]] = 1.0
+      d_logits = (1/batch) * (p - y_onehot)
+      return float(loss), d_logits      
+    return lost_fn
 
 # Step 7 - make_sequential (not yet solved)
 # TODO: implement
