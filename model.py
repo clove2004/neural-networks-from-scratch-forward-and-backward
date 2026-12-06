@@ -393,6 +393,69 @@ def design_network(input_dim, num_classes, seed=0):
 
     return model, {'accuracy': accuracy, 'x': x_eval, 'y': y_eval}
 
-# Step 13 - improve_generalization (not yet solved)
-# TODO: implement
+# Step 13 - improve_generalization
+def improve_generalization(baseline_model_fn, x_train, y_train, x_val, y_val, seed=0):
+    """Improve held-out accuracy over an unregularized baseline.
+
+    Inputs:
+      baseline_model_fn: zero-arg callable -> fresh untrained sequential model
+        (dict with 'forward', 'backward', 'params') matching the data dims.
+      x_train, y_train: training features (N, D) and int labels (N,).
+      x_val, y_val: validation features (N_val, D) and int labels (N_val,).
+      seed: int for deterministic training.
+
+    Returns:
+      dict with keys:
+        'val_accuracy': float accuracy of the improved model on x_val/y_val
+        'baseline_val_accuracy': float val accuracy of plain unregularized SGD
+        'predictions': np.ndarray shape (N_val,) int preds from improved model
+        'model': the trained improved model
+
+    Required behavior:
+      val_accuracy > baseline_val_accuracy
+      predictions == argmax(model.forward(x_val), axis=1)
+      val_accuracy == mean(predictions == y_val)
+      predictions are non-constant (not a trivial single-class predictor)
+    """
+    # TODO: your approach here
+    rng = np.random.default_rng(seed)
+    x_train = np.asarray(x_train, dtype=float)
+    y_train = np.asarray(y_train, dtype=int)
+    x_val = np.asarray(x_val, dtype=float)
+    y_val = np.asarray(y_val, dtype=int)
+
+    loss_fn = make_loss(kind='cross_entropy')
+    batch_size = min(32, len(x_train))
+
+    def my_evaluate(model, x, y):
+      logits, _ = model['forward'](x)
+      preds = np.argmax(logits, axis=1)
+      acc = float(np.mean(preds == y))
+      loss, _ = loss_fn(logits, y)
+      return acc, preds, loss
+    
+    base_model = baseline_model_fn()
+    optimizer = make_optimizer(base_model['params'], lr=0.1, kind='sgd')
+    train(base_model, loss_fn, optimizer, x_train, y_train, epochs=300, batch_size=batch_size, seed=seed)
+
+    baseline_val_acc, _, _ = my_evaluate(base_model, x_val, y_val)
+
+    # 2. Improved: Tái sử dụng train() + Weight Decay + Input Noise
+    model = baseline_model_fn()
+    base_opt = make_optimizer(model['params'], lr=0.04)
+
+    def reg_step(grads):
+      for p, g in zip(model['params'], grads):
+        if 'W' in g:
+          g['W'] = g['W'] + 1e-2 * p['W']
+      base_opt['step'](grads)
+
+    std = np.std(x_train, axis=0, keepdims=True) + 1e-8
+    x_aug = np.vstack([x_train + rng.normal(0, 0.05, x_train.shape) * std for _ in range(4)])
+    y_aug = np.tile(y_train, 4)
+
+    train(model, loss_fn, {'step': reg_step}, x_aug, y_aug, epochs=60, batch_size=batch_size, seed=seed)
+    val_acc, predictions, _ = my_evaluate(model, x_val, y_val)
+
+    return {'val_accuracy': val_acc, 'baseline_val_accuracy': baseline_val_acc, 'predictions': predictions, 'model': model}
 
