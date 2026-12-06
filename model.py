@@ -248,8 +248,35 @@ def forward_backward(model, loss_fn, x, y):
     _, grads = model['backward'](d_logits, caches)
     return float(loss), grads
 
-# Step 9 - make_optimizer (not yet solved)
-# TODO: implement
+# Step 9 - make_optimizer
+def make_optimizer(params, lr=1e-2, kind='sgd'):
+    """Build an optimizer that updates params in place.
+
+    Inputs:
+      params: arrays, possibly nested in lists/dicts (or dict of arrays) to optimize
+      lr: float learning rate
+      kind: str algorithm name (e.g. 'sgd')
+
+    Returns:
+      dict with key 'step'. step(grads) applies one in-place update
+      using grads structured like params. Parameter shapes must stay
+      unchanged. Repeated steps must reduce a simple convex objective
+      within a modest fixed budget and keep values finite.
+    """
+    # TODO: your approach here
+    def _update(p_node, g_node):
+      if isinstance (p_node, dict):
+        for key in p_node:
+          _update(p_node[key], g_node[key])
+      elif isinstance (p_node, (list, tuple)):
+        for p, g in zip(p_node, g_node):
+          _update(p, g)
+      elif isinstance (p_node, np.ndarray):
+        g_arr = np.asarray(g_node, dtype=p_node.dtype)
+        np.subtract(p_node, lr * g_arr, out=p_node)
+    def step(grads):
+      _update(params, grads)
+    return {'step': step}
 
 # Step 10 - train_step (not yet solved)
 # TODO: implement
