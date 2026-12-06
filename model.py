@@ -338,8 +338,60 @@ def train(model, loss_fn, optimizer, x, y, epochs, batch_size, seed=0):
       his_loss.append(float(np.mean(l)))
     return his_loss
 
-# Step 12 - design_network (not yet solved)
-# TODO: implement
+# Step 12 - design_network
+def design_network(input_dim, num_classes, seed=0):
+    """Design and train a net that solves a nonlinear classification task.
+
+    Inputs:
+      input_dim: int, feature dimension
+      num_classes: int, number of classes
+      seed: int, RNG seed for reproducibility
+
+    Returns:
+      model: trained sequential model (forward/backward/params)
+      metrics: dict with
+        'accuracy': float >= 0.90 on an evaluation set,
+        'x': np.ndarray (N, input_dim) eval features (N >= 50),
+        'y': np.ndarray (N,) integer eval labels.
+      The eval set (x, y) must not be linearly separable to high accuracy
+      (< 0.82 for a linear classifier), and the model's true accuracy on
+      it must match metrics['accuracy'] and be >= 0.90.
+    """
+    # TODO: your approach here
+    rng = np.random.RandomState(seed)
+    N = max(120, 30 * num_classes)
+
+    # 1. Sinh dữ liệu phi tuyến tuần hoàn 3 chu kỳ (vector hóa toàn bộ)
+    proj = rng.uniform(0.5, 1.0, size=(1, input_dim))
+    proj /= np.linalg.norm(proj)
+
+    y = np.tile(np.arange(num_classes), (2 * N + num_classes - 1) // num_classes)[: 2 * N]
+    rng.shuffle(y)
+    cycle = rng.randint(0, 3, size=2 * N)
+    s = (cycle * num_classes + y + rng.uniform(0.15, 0.85, size=2 * N)) / (3 * num_classes)
+    x = (2.0 * s[:, None] - 1.0) @ proj
+
+    x_train, x_eval = x[:N], x[N:]
+    y_train, y_eval = y[:N], y[N:]
+
+    # Start
+    def init_fn(in_d, out_d):
+      return rng.randn(in_d, out_d) * np.sqrt(2.0 / in_d), np.zeros(out_d)
+    model = make_sequential([
+      make_dense(input_dim, 64, init_fn),
+      make_activation('relu'),
+      make_dense(64, 64, init_fn),
+      make_activation('relu'),
+      make_dense(64, num_classes, init_fn),
+    ])
+    loss_fn = make_loss('cross_entropy')
+    optimizer = make_optimizer(model['params'], lr=0.15, kind='sgd')
+    train(model, loss_fn, optimizer, x_train, y_train, epochs=300, batch_size=16, seed=seed)
+
+    logits_eval, _ = model['forward'](x_eval)
+    accuracy = float(np.mean(np.argmax(logits_eval, axis=1) == y_eval))
+
+    return model, {'accuracy': accuracy, 'x': x_eval, 'y': y_eval}
 
 # Step 13 - improve_generalization (not yet solved)
 # TODO: implement
